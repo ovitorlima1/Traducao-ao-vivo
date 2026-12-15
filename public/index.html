@@ -1,0 +1,42 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tradução ao vivo — painel</title>
+<style>body{font-family:-apple-system,system-ui,sans-serif;max-width:820px;margin:2rem auto;padding:0 1rem;line-height:1.5}
+input,button{font-size:1rem;padding:.55rem .9rem;border-radius:.6rem} .card{border:1px solid #8886;border-radius:.8rem;padding:1rem;margin:1rem 0}
+.warn{background:#f59e0b22;border:1px solid #f59e0b88;border-radius:.8rem;padding:.8rem 1rem} a{word-break:break-all}</style></head>
+<body><h1>Tradução ao vivo — painel de eventos</h1>
+<p id="mode"></p>
+<div class="card"><h2>Novo evento</h2>
+<p><input id="name" placeholder="Nome do evento (ex.: Palestra — sala 1)" size="38"></p>
+<p id="langs"></p>
+<p><button id="create">Criar evento</button></p><p id="msg"></p></div>
+<h2>Eventos</h2><div id="events">Carregando…</div>
+<script>
+const $=id=>document.getElementById(id); let LANGS={};
+async function load(){
+  const cfg=await (await fetch("/api/config")).json(); LANGS=cfg.languages;
+  $("mode").innerHTML=cfg.mock?'<div class="warn"><strong>Modo mock ligado:</strong> sem API real — o ouvinte ouve a própria voz do palestrante com atraso, só para validar o fluxo. Para traduzir de verdade, configure a chave e desligue o mock (veja o LEIA-ME).</div>':"Modo real: tradução via API.";
+  $("langs").innerHTML=Object.entries(LANGS).map(([c,n])=>`<label><input type="checkbox" value="${c}" ${c==="en"?"checked":""}> ${n}</label> `).join("");
+  refresh();
+}
+async function refresh(){
+  const evs=await (await fetch("/api/events")).json();
+  $("events").innerHTML=evs.length?evs.map(e=>`<div class="card"><strong>${e.name}</strong> (${e.id})<br>
+    Idiomas: ${e.languages.map(l=>LANGS[l]||l).join(", ")} · Palestrante: ${e.speakerOnline?"online":"offline"} · Ouvintes: ${e.listeners}<br>
+    Áudio: ${e.audioSeconds}s · custo estimado: US$ ${e.estimatedCostUsd}<br>
+    ${e.languages.map(l=>`Ouvinte ${LANGS[l]}: <a href="/ouvinte.html?event=${e.id}&lang=${l}" target="_blank">${location.origin}/ouvinte.html?event=${e.id}&lang=${l}</a>`).join("<br>")}
+    </div>`).join(""):"Nenhum evento ainda.";
+}
+$("create").onclick=async()=>{
+  const languages=[...document.querySelectorAll("#langs input:checked")].map(i=>i.value);
+  const headers={"Content-Type":"application/json"};
+  const admin=localStorage.getItem("adminToken"); if(admin)headers["x-admin-token"]=admin;
+  let r=await fetch("/api/events",{method:"POST",headers,body:JSON.stringify({name:$("name").value,languages})});
+  if(r.status===401){const t=prompt("Token de admin:");if(t){localStorage.setItem("adminToken",t);return $("create").click();}}
+  const data=await r.json();
+  if(!r.ok){$("msg").textContent="Erro: "+data.error;return;}
+  $("msg").innerHTML=`Evento criado. Link do palestrante (guarde, tem o token):<br><a href="${data.speakerPath}" target="_blank">${location.origin}${data.speakerPath}</a>`;
+  refresh();
+};
+load(); setInterval(refresh,5000);
+</script></body></html>

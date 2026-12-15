@@ -1,0 +1,27 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Ouvinte</title>
+<style>body{font-family:-apple-system,system-ui,sans-serif;max-width:760px;margin:2rem auto;padding:0 1rem;line-height:1.5;text-align:center}
+button{font-size:1.15rem;padding:.9rem 1.6rem;border-radius:.8rem}.box{border:1px solid #8886;border-radius:.8rem;padding:1rem;min-height:5rem;white-space:pre-wrap;text-align:left;font-size:1.15rem}</style></head>
+<body><h1 id="title">Tradução ao vivo</h1><p id="status">Coloque o fone de ouvido e toque para ouvir.</p>
+<p><button id="listen">Ouvir tradução</button></p>
+<div class="box" id="caption"></div>
+<script type="module">
+import { PcmPlayer, wsUrl } from "/audio.js";
+const q=new URLSearchParams(location.search), $=id=>document.getElementById(id);
+$("listen").onclick=async()=>{
+  $("listen").disabled=true;
+  const player=new PcmPlayer(); await player.resume();
+  const ws=new WebSocket(wsUrl(`/ws/listener?event=${q.get("event")}&lang=${q.get("lang")||"en"}`));
+  ws.binaryType="arraybuffer";
+  ws.onopen=()=>$("status").textContent="Conectado. Aguardando o palestrante…";
+  ws.onclose=()=>{$("status").textContent="Desconectado.";$("listen").disabled=false;};
+  ws.onerror=()=>$("status").textContent="Erro de conexão (link válido?)";
+  ws.onmessage=e=>{
+    if(e.data instanceof ArrayBuffer){player.play(e.data);return;}
+    const m=JSON.parse(e.data);
+    if(m.type==="ready"){$("title").textContent=m.eventName;$("status").textContent=(m.mock?"[mock] ":"")+"Ouvindo em: "+m.lang;}
+    if(m.type==="status")$("status").textContent=m.speakerOnline?"Palestrante ao vivo.":"Aguardando o palestrante começar…";
+    if(m.type==="caption"&&m.kind==="translated")$("caption").textContent+=m.delta;
+  };
+};
+</script></body></html>

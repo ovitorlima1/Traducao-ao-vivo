@@ -1,0 +1,33 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Palestrante</title>
+<style>body{font-family:-apple-system,system-ui,sans-serif;max-width:760px;margin:2rem auto;padding:0 1rem;line-height:1.5}
+button{font-size:1.05rem;padding:.7rem 1.2rem;border-radius:.6rem}.box{border:1px solid #8886;border-radius:.8rem;padding:1rem;min-height:4rem;white-space:pre-wrap}
+.label{font-size:.85rem;opacity:.7;margin:1.2rem 0 .3rem}</style></head>
+<body><h1>Palestrante</h1><p id="status">Pronto para começar.</p>
+<p><button id="start">Começar a falar</button> <button id="stop" disabled>Parar</button></p>
+<div class="label">O que o sistema ouviu (original)</div><div class="box" id="source"></div>
+<div class="label">Tradução (legenda)</div><div class="box" id="translated"></div>
+<script type="module">
+import { startMic, wsUrl } from "/audio.js";
+const q=new URLSearchParams(location.search), $=id=>document.getElementById(id);
+let ws=null, mic=null;
+$("start").onclick=async()=>{
+  $("start").disabled=true;
+  try{
+    ws=new WebSocket(wsUrl(`/ws/speaker?event=${q.get("event")}&token=${q.get("token")}`));
+    ws.binaryType="arraybuffer";
+    await new Promise((res,rej)=>{ws.onopen=res;ws.onerror=()=>rej(new Error("Não conectou no servidor (link/token válido?)"));});
+    ws.onmessage=e=>{
+      if(typeof e.data!=="string")return; const m=JSON.parse(e.data);
+      if(m.type==="ready")$("status").textContent=(m.mock?"[mock] ":"")+"Ao vivo. Idiomas: "+m.languages.join(", ");
+      if(m.type==="status")$("status").textContent=`Ao vivo · ouvintes conectados: ${m.listeners}`;
+      if(m.type==="caption"&&m.kind==="source")$("source").textContent+=m.delta;
+      if(m.type==="caption"&&m.kind==="translated")$("translated").textContent+=m.delta;
+      if(m.type==="error")$("status").textContent="Erro: "+m.message;
+    };
+    mic=await startMic(chunk=>{if(ws.readyState===1)ws.send(chunk);});
+    $("stop").disabled=false;
+  }catch(err){$("status").textContent="Erro: "+err.message;$("start").disabled=false;}
+};
+$("stop").onclick=()=>{mic?.stop();ws?.close();$("start").disabled=false;$("stop").disabled=true;$("status").textContent="Parado.";};
+</script></body></html>

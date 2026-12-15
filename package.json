@@ -1,0 +1,1 @@
+{"dependencies":{"ws":"^8.18.0"},"engines":{"node":">=20"},"name":"traducao-ao-vivo","private":true,"scripts":{"start":"node src/server.mjs","test":"node test/smoke.mjs"},"type":"module","version":"0.1.0"}

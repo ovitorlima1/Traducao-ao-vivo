@@ -1,0 +1,14 @@
+services:
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      # 1 = valida o fluxo sem API (ouvinte ouve a voz do palestrante com atraso)
+      # 0 = tradução real (exige OPENAI_API_KEY no .env)
+      MOCK_TRANSLATION: "${MOCK_TRANSLATION:-1}"
+      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+      # Na VPS, defina um token forte: só quem tem ele cria eventos.
+      ADMIN_TOKEN: "${ADMIN_TOKEN:-}"
+      MAX_EVENTS: "${MAX_EVENTS:-50}"
+    restart: unless-stopped
